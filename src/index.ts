@@ -20,4 +20,5 @@ export {
   unpackSnowflake,
 } from "./layout.js";
 export type { SnowflakeBitLayout, SnowflakeParts } from "./layout.js";
+export { SnowflakeGenerator } from "./snowflake.js";
 export type { DecodedSnowflake } from "./types.js";
