@@ -21,5 +21,12 @@ export {
 } from "./layout.js";
 export type { SnowflakeBitLayout, SnowflakeParts } from "./layout.js";
 export { decodeSnowflake } from "./decoder.js";
+export { simulateSnowflakeCluster } from "./simulator.js";
 export { SnowflakeGenerator } from "./snowflake.js";
+export type {
+  SimulationMode,
+  SnowflakeSimulationConfig,
+  SnowflakeSimulationNodeResult,
+  SnowflakeSimulationResult,
+} from "./simulator.js";
 export type { DecodedSnowflake } from "./types.js";
