@@ -1,4 +1,4 @@
-import { SnowflakeGenerator, decodeSnowflake } from "../src/index.ts";
+import { SnowflakeGenerator, decodeSnowflake } from "snowflake-ts";
 
 const generator = new SnowflakeGenerator({
   epochMs: 1_288_834_974_657,

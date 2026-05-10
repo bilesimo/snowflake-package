@@ -18,7 +18,13 @@ TypeScript Snowflake ID generator built around `bigint`, deterministic tests, an
 
 ## Install
 
-This repo is currently structured like a publishable package, but the primary install path today is local development:
+The build/export layout is publish-ready, but a few release details still need to be decided before publishing to npm:
+
+- choose and add a real license file
+- add repository/homepage/bugs metadata once the canonical remote is final
+- confirm that `snowflake-ts` is the final package name you want to publish
+
+Until then, the primary install path is local development:
 
 ```bash
 pnpm install
@@ -113,6 +119,8 @@ Supported simulator modes:
 ## Examples
 
 Runnable examples live in [examples/basic.ts](/Users/bilesimo/Development/snowflake-ts/examples/basic.ts) and [examples/simulator.ts](/Users/bilesimo/Development/snowflake-ts/examples/simulator.ts).
+
+They import from the package name, so the example scripts build `dist/` first and then execute against the package export surface.
 
 ```bash
 pnpm example:basic

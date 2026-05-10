@@ -1,4 +1,4 @@
-import { simulateSnowflakeCluster } from "../src/index.ts";
+import { simulateSnowflakeCluster } from "snowflake-ts";
 
 const result = simulateSnowflakeCluster({
   epochMs: 1_700_000_000_000,
