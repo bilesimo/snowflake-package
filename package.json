@@ -4,22 +4,41 @@
   "description": "TypeScript Snowflake ID generator library and simulator.",
   "packageManager": "pnpm@10.12.4",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
+  "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./examples/*": {
+      "default": "./examples/*"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "examples"
+  ],
+  "keywords": [
+    "snowflake",
+    "id-generator",
+    "typescript",
+    "bigint",
+    "distributed-systems"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "check": "pnpm build && pnpm test",
+    "example:basic": "node --import tsx examples/basic.ts",
+    "example:simulator": "node --import tsx examples/simulator.ts",
+    "prepack": "pnpm check",
     "test": "vitest run",
     "test:watch": "vitest"
   },
