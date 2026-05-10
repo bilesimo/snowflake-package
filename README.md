@@ -1,53 +1,137 @@
 # snowflake-ts
 
-TypeScript project for building a Snowflake-style ID generator from scratch, with:
+TypeScript Snowflake ID generator built around `bigint`, deterministic tests, and a small public API.
 
-- a reusable core library
-- thorough automated tests
-- an optional CLI surface for local validation
-- a distributed simulator that proves uniqueness and ordering across multiple generators
+## Features
 
-The project is meant to make Chapter 7 concrete by implementing the full ID lifecycle:
+- 64-bit Snowflake ID generation with configurable epoch, datacenter ID, and machine ID
+- explicit config validation and domain-specific errors
+- decode helpers to recover timestamp, node, and sequence fields
+- deterministic cluster simulator for collision and ordering checks
+- `pnpm`-based build, test, and example scripts
 
-- generate IDs
-- decode IDs
-- validate uniqueness
-- validate ordering behavior
-- simulate multiple machines/datacenters
-- test edge cases such as sequence overflow and clock rollback
+## Requirements
 
-## Scope
+- Node.js `>=20`
+- `pnpm`
+- ESM consumers
 
-Version 1 should include:
+## Install
 
-- 64-bit Snowflake ID generation using `bigint`
-- configurable epoch
-- configurable datacenter ID and machine ID
-- per-millisecond sequence handling
-- ID decoding utilities
-- a simulator for many generator instances
-- comprehensive tests for normal and edge-case behavior
+This repo is currently structured like a publishable package, but the primary install path today is local development:
 
-## Core Questions This Project Should Answer
+```bash
+pnpm install
+pnpm check
+```
 
-- Why is Snowflake preferable to auto-increment, UUID, and ticket servers for this use case?
-- How does the bit layout guarantee uniqueness?
-- How do multiple machines generate IDs without colliding?
-- What happens when too many IDs are requested in one millisecond?
-- What should happen if the system clock moves backwards?
+## Quick Start
 
-## Suggested Project Structure
+```ts
+import { SnowflakeGenerator, decodeSnowflake } from "snowflake-ts";
 
-- `src/index.ts`: public exports
-- `src/snowflake.ts`: core generator
-- `src/layout.ts`: bit layout and masks
-- `src/decoder.ts`: decode IDs into components
-- `src/errors.ts`: domain-specific errors
-- `src/clock.ts`: clock abstraction for testing
-- `src/config.ts`: generator configuration validation
-- `src/simulator.ts`: distributed simulation engine
-- `src/cli.ts`: optional local CLI commands
-- `test/`: unit, integration, and simulator tests
-- `docs/implementation-plan.md`: detailed execution plan
+const generator = new SnowflakeGenerator({
+  epochMs: 1_288_834_974_657,
+  datacenterId: 1,
+  machineId: 7,
+});
 
-See [docs/implementation-plan.md](/Users/bilesimo/Development/snowflake-ts/docs/implementation-plan.md) for the detailed implementation phases.
+const id = generator.nextId();
+const decoded = decodeSnowflake(id, {
+  epochMs: 1_288_834_974_657,
+  datacenterId: 1,
+  machineId: 7,
+});
+
+console.log(id.toString());
+console.log(decoded);
+```
+
+The decoded shape is:
+
+```ts
+interface DecodedSnowflake {
+  id: bigint;
+  timestampMs: number;
+  timestampDeltaMs: number;
+  datacenterId: number;
+  machineId: number;
+  sequence: number;
+}
+```
+
+## Public API
+
+### `SnowflakeGenerator`
+
+```ts
+const generator = new SnowflakeGenerator({
+  epochMs: 1_700_000_000_000,
+  datacenterId: 2,
+  machineId: 4,
+});
+
+const id = generator.nextId();
+```
+
+Behavior:
+
+- same millisecond: increments sequence
+- next millisecond: resets sequence to `0`
+- sequence overflow: waits until the clock advances
+- clock rollback: throws `ClockMovedBackwardsError`
+
+### `decodeSnowflake`
+
+```ts
+const decoded = decodeSnowflake(id, {
+  epochMs: 1_700_000_000_000,
+  datacenterId: 2,
+  machineId: 4,
+});
+```
+
+### `simulateSnowflakeCluster`
+
+```ts
+const result = simulateSnowflakeCluster({
+  epochMs: 1_700_000_000_000,
+  datacenters: 2,
+  machinesPerDatacenter: 2,
+  idsPerMachine: 1000,
+  mode: "synchronous",
+});
+```
+
+Supported simulator modes:
+
+- `synchronous`
+- `bursty`
+- `staggered`
+- `rollback`
+
+## Examples
+
+Runnable examples live in [examples/basic.ts](/Users/bilesimo/Development/snowflake-ts/examples/basic.ts) and [examples/simulator.ts](/Users/bilesimo/Development/snowflake-ts/examples/simulator.ts).
+
+```bash
+pnpm example:basic
+pnpm example:simulator
+```
+
+## Development
+
+```bash
+pnpm build
+pnpm test
+pnpm check
+```
+
+Test coverage currently includes:
+
+- config validation
+- bit layout packing and unpacking
+- generator monotonicity and overflow behavior
+- decoder round-trips
+- public API integration scenarios
+- simulator invariants across multiple nodes
