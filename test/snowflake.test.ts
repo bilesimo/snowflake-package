@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ClockMovedBackwardsError,
   SnowflakeGenerator,
   createBitLayout,
   resolveSnowflakeConfig,
@@ -94,5 +95,62 @@ describe("SnowflakeGenerator", () => {
     const generator = new SnowflakeGenerator(resolvedConfig, new FakeClock([5]));
 
     expect(generator.layout).toEqual(createBitLayout(resolvedConfig));
+  });
+
+  it("resets the sequence when the clock moves to the next millisecond", () => {
+    const generator = new SnowflakeGenerator(
+      {
+        epochMs: 2_000,
+        datacenterId: 1,
+        machineId: 1,
+      },
+      new FakeClock([2_100, 2_100, 2_101]),
+    );
+
+    const layout = createBitLayout(generator.config);
+    const first = unpackSnowflake(generator.nextId(), layout);
+    const second = unpackSnowflake(generator.nextId(), layout);
+    const third = unpackSnowflake(generator.nextId(), layout);
+
+    expect(first.sequence).toBe(0);
+    expect(second.sequence).toBe(1);
+    expect(third.sequence).toBe(0);
+    expect(third.timestampDeltaMs).toBe(first.timestampDeltaMs + 1);
+  });
+
+  it("waits for the next millisecond when the sequence overflows", () => {
+    const generator = new SnowflakeGenerator(
+      {
+        epochMs: 10_000,
+        datacenterId: 0,
+        machineId: 0,
+        sequenceBits: 1,
+      },
+      new FakeClock([10_500, 10_500, 10_500, 10_500, 10_501]),
+    );
+
+    const layout = createBitLayout(generator.config);
+    const first = unpackSnowflake(generator.nextId(), layout);
+    const second = unpackSnowflake(generator.nextId(), layout);
+    const third = unpackSnowflake(generator.nextId(), layout);
+
+    expect(first).toMatchObject({ timestampDeltaMs: 500, sequence: 0 });
+    expect(second).toMatchObject({ timestampDeltaMs: 500, sequence: 1 });
+    expect(third).toMatchObject({ timestampDeltaMs: 501, sequence: 0 });
+  });
+
+  it("throws when the clock moves backwards", () => {
+    const generator = new SnowflakeGenerator(
+      {
+        epochMs: 100,
+        datacenterId: 0,
+        machineId: 0,
+      },
+      new FakeClock([500, 499]),
+    );
+
+    generator.nextId();
+
+    expect(() => generator.nextId()).toThrow(ClockMovedBackwardsError);
   });
 });
