@@ -13,4 +13,11 @@ export {
   InvalidConfigError,
   TimestampOverflowError,
 } from "./errors.js";
+export {
+  createBitLayout,
+  maxValueForBits,
+  packSnowflake,
+  unpackSnowflake,
+} from "./layout.js";
+export type { SnowflakeBitLayout, SnowflakeParts } from "./layout.js";
 export type { DecodedSnowflake } from "./types.js";
