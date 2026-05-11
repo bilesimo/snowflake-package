@@ -1,4 +1,5 @@
 import type { Clock } from "./clock.js";
+import { InvalidConfigError } from "./errors.js";
 import { decodeSnowflake } from "./decoder.js";
 import { SnowflakeGenerator } from "./snowflake.js";
 
@@ -51,6 +52,8 @@ export interface SnowflakeSimulationResult {
 export function simulateSnowflakeCluster(
   config: SnowflakeSimulationConfig,
 ): SnowflakeSimulationResult {
+  validateSimulationConfig(config);
+
   const mode = config.mode ?? "synchronous";
   const baseTimestampMs = config.baseTimestampMs ?? config.epochMs + 1_000;
   const ids = new Set<bigint>();
@@ -202,15 +205,49 @@ function createSimulationClock(
       return new RollbackClock(baseTimestampMs);
     case "synchronous":
     default:
-      return new FixedClock(baseTimestampMs);
+      return new SequenceAwareClock(baseTimestampMs, sequenceBits);
   }
 }
 
-class FixedClock implements Clock {
-  constructor(private readonly timestampMs: number) {}
+function validateSimulationConfig(config: SnowflakeSimulationConfig): void {
+  assertNonNegativeSafeInteger("epochMs", config.epochMs);
+  assertNonNegativeSafeInteger("datacenters", config.datacenters);
+  assertNonNegativeSafeInteger(
+    "machinesPerDatacenter",
+    config.machinesPerDatacenter,
+  );
+  assertNonNegativeSafeInteger("idsPerMachine", config.idsPerMachine);
+
+  if (config.baseTimestampMs !== undefined) {
+    assertNonNegativeSafeInteger("baseTimestampMs", config.baseTimestampMs);
+  }
+}
+
+function assertNonNegativeSafeInteger(fieldName: string, value: number): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new InvalidConfigError(
+      `${fieldName} must be a non-negative safe integer.`,
+    );
+  }
+}
+
+class SequenceAwareClock implements Clock {
+  private callCount = 0n;
+  private readonly callsPerTimestamp: bigint;
+
+  constructor(
+    private readonly baseTimestampMs: number,
+    sequenceBits: number,
+  ) {
+    this.callsPerTimestamp = (1n << BigInt(sequenceBits)) + 1n;
+  }
 
   now(): number {
-    return this.timestampMs;
+    const timestampMs =
+      this.baseTimestampMs + Number(this.callCount / this.callsPerTimestamp);
+
+    this.callCount += 1n;
+    return timestampMs;
   }
 }
 
@@ -227,22 +264,22 @@ class StaggeredClock implements Clock {
 }
 
 class BurstyClock implements Clock {
-  private callCount = 0;
-  private readonly callsPerTimestamp: number;
+  private callCount = 0n;
+  private readonly callsPerTimestamp: bigint;
 
   constructor(
     private readonly baseTimestampMs: number,
     sequenceBits: number,
   ) {
-    this.callsPerTimestamp = (1 << sequenceBits) + 1;
+    this.callsPerTimestamp = (1n << BigInt(sequenceBits)) + 1n;
   }
 
   now(): number {
     const timestampMs =
       this.baseTimestampMs +
-      Math.floor(this.callCount / this.callsPerTimestamp);
+      Number(this.callCount / this.callsPerTimestamp);
 
-    this.callCount += 1;
+    this.callCount += 1n;
     return timestampMs;
   }
 }
